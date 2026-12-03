@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4657d5">
+  <title>PixelConvert - Image Converter</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: Arial, sans-serif;
+      background: #f4f6fb; color: #182033; display: flex; flex-direction: column;
+    }
+    header {
+      padding: 20px 7%; background: #fff; border-bottom: 1px solid #e7eaf1;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { font-size: 22px; font-weight: 800; color: #4657d5; }
+    header span { color: #68718a; font-size: 14px; }
+    main { width: min(900px, 92%); margin: 42px auto; flex: 1; }
+    .intro { text-align: center; margin-bottom: 28px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); margin: 0 0 12px; }
+    .intro p { color: #68718a; margin: 0; line-height: 1.6; }
+    .panel {
+      background: #fff; border: 1px solid #e5e8f0; border-radius: 18px;
+      padding: 26px; box-shadow: 0 12px 35px rgba(25, 35, 75, .06);
+    }
+    .drop-zone {
+      border: 2px dashed #b8c0e8; background: #f8f9ff; border-radius: 14px;
+      padding: 34px 18px; text-align: center; transition: .2s;
+    }
+    .drop-zone.drag { border-color: #4657d5; background: #eff1ff; }
+    .upload-icon { font-size: 38px; margin-bottom: 10px; }
+    .drop-zone strong { display: block; font-size: 18px; margin-bottom: 8px; }
+    .drop-zone p { color: #778099; font-size: 14px; margin: 0 0 17px; }
+    button, select, .browse-label {
+      border: 0; border-radius: 9px; padding: 12px 17px; font-size: 14px;
+    }
+    button, .browse-label {
+      cursor: pointer; background: #4657d5; color: white; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; -webkit-tap-highlight-color: transparent;
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .browse-label:focus-within, button:focus-visible, select:focus-visible {
+      outline: 3px solid #aab2ff; outline-offset: 3px;
+    }
+    /* Keep the native input associated with a real label click.
+       Avoid display:none and scripted input.click(), which can fail in mobile browsers. */
+    .native-file-input {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%);
+      border: 0;
+    }
+    .settings {
+      display: flex; flex-wrap: wrap; gap: 18px; align-items: end; margin-top: 23px;
+    }
+    .field, .quality { flex: 1; min-width: 190px; }
+    label.field-label, .quality-row label {
+      display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px;
+    }
+    select {
+      width: 100%; background: #f1f3f9; color: #182033;
+      border: 1px solid #e1e5ef; min-height: 44px;
+    }
+    .quality-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+    .quality select, .resize-field select {
+      width: 100%; background: #f1f3f9; color: #182033;
+      border: 1px solid #e1e5ef; min-height: 44px;
+    }
+    .resize-note { color: #778099; font-size: 12px; margin-top: 7px; line-height: 1.4; }
+    .file-list { margin-top: 24px; display: grid; gap: 12px; }
+    .file-item {
+      display: flex; align-items: center; gap: 13px; padding: 12px;
+      border: 1px solid #e8ebf2; border-radius: 12px; min-width: 0;
+    }
+    .thumb { width: 58px; height: 58px; object-fit: cover; border-radius: 8px; background: #eef0f6; }
+    .file-info { flex: 1; min-width: 0; }
+    .file-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+    .file-meta { color: #7b849a; font-size: 12px; margin-top: 5px; }
+    .status { color: #27834f; font-size: 12px; margin-top: 5px; }
+    .download, .share { padding: 9px 12px; font-size: 12px; white-space: nowrap; }
+    .share { background: #eef0f6; color: #4657d5; }
+    .remove { background: #eef0f6; color: #5e6680; padding: 9px 11px; }
+    .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 22px; }
+    .hint { color: #778099; font-size: 12px; line-height: 1.5; }
+    .message { margin-top: 14px; color: #a33b30; font-size: 13px; line-height: 1.5; }
+    footer { text-align: center; color: #8a91a4; font-size: 12px; padding: 22px; }
+    @media (max-width: 560px) {
+      header { padding: 17px 5%; } header span { display: none; }
+      main { margin: 28px auto; } .panel { padding: 16px; }
+      .drop-zone { padding: 28px 12px; }
+      .file-item { flex-wrap: wrap; }
+      .file-info { flex: 1 1 calc(100% - 78px); }
+      .file-item .download, .file-item .share { margin-left: 70px; }
+      .actions { align-items: stretch; flex-direction: column; }
+      .actions button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">✦ PixelConvert</div>
+    <span>Fast · Free · Private</span>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Convert images in seconds.</h1>
+      <p>Convert JPG, PNG, WEBP and AVIF images. Your files stay on your device.</p>
+    </section>
+
+    <section class="panel">
+      <div class="drop-zone" id="dropZone">
+        <div class="upload-icon" aria-hidden="true">☁️</div>
+        <strong>Select images from your device</strong>
+        <p>Choose from Photos, Gallery or Files · JPG, PNG, WEBP, AVIF</p>
+        <label class="browse-label" for="fileInput">Choose Images</label>
+        <input class="native-file-input" type="file" id="fileInput"
+          accept="image/*,.jpg,.jpeg,.png,.webp,.avif" multiple>
+      </div>
+
+      <div class="settings">
+        <div class="field">
+          <label class="field-label" for="format">Convert to</label>
+          <select id="format">
+            <option value="image/jpeg">JPG</option>
+            <option value="image/png">PNG</option>
+            <option value="image/webp">WEBP</option>
+            <option value="image/avif">AVIF (if supported)</option>
+          </select>
+        </div>
+        <div class="quality">
+          <label class="field-label" for="quality">Image quality</label>
+          <select id="quality">
+            <option value="0.4">Low (40%)</option>
+            <option value="0.7">Medium (70%)</option>
+            <option value="0.85" selected>High (85%)</option>
+            <option value="1">Best (100%)</option>
+          </select>
+        </div>
+        <div class="field resize-field">
+          <label class="field-label" for="resizeMode">Resize option</label>
+          <select id="resizeMode">
+            <option value="original">Original dimensions</option>
+            <option value="100">Target 100 KB</option>
+            <option value="200">Target 200 KB</option>
+            <option value="300">Target 300 KB</option>
+          </select>
+          <div class="resize-note">Choose a target file size. The converter will try to keep the output near your selected KB limit.</div>
+        </div>
+      </div>
+
+      <div class="file-list" id="fileList" aria-live="polite"></div>
+      <div class="actions">
+        <span class="hint">JPG does not support transparency; transparent areas become white. AVIF output depends on browser support.</span>
+        <button type="button" id="convertAll" disabled>Convert all images</button>
+      </div>
+      <div class="message" id="message" role="status"></div>
+    </section>
+  </main>
+  <footer>PixelConvert · Images are processed locally in your browser. Nothing is uploaded.</footer>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const fileList = document.getElementById('fileList');
+    const formatSelect = document.getElementById('format');
+    const qualityInput = document.getElementById('quality');
+    const resizeSelect = document.getElementById('resizeMode');
+    const convertAllBtn = document.getElementById('convertAll');
+    const message = document.getElementById('message');
+    let files = [];
+
+    fileInput.addEventListener('change', () => {
+      addFiles(Array.from(fileInput.files || []));
+      fileInput.value = '';
+    });
+
+    // Drag and drop is an enhancement for desktop; mobile uses the native file picker above.
+    ['dragenter', 'dragover'].forEach(type => dropZone.addEventListener(type, event => {
+      event.preventDefault();
+      dropZone.classList.add('drag');
+    }));
+    ['dragleave', 'drop'].forEach(type => dropZone.addEventListener(type, event => {
+      event.preventDefault();
+      dropZone.classList.remove('drag');
+    }));
+    dropZone.addEventListener('drop', event => {
+      addFiles(Array.from(event.dataTransfer?.files || []));
+    });
+
+    convertAllBtn.addEventListener('click', convertAll);
+
+    function addFiles(selected) {
+      message.textContent = '';
+      const valid = selected.filter(file =>
+        file.type.startsWith('image/') ||
+        /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(file.name)
+      );
+      const invalidCount = selected.length - valid.length;
+      if (invalidCount) message.textContent = `${invalidCount} unsupported file(s) skipped.`;
+      if (!selected.length) return;
+
+      valid.forEach(file => {
+        const duplicate = files.some(item => item.file.name === file.name && item.file.size === file.size);
+        if (!duplicate) files.push({
+          file, url: URL.createObjectURL(file), convertedUrl: null, outputName: null
+        });
+      });
+      renderFiles();
+    }
+
+    function renderFiles() {
+      fileList.innerHTML = '';
+      files.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = 'file-item';
+
+        const img = document.createElement('img');
+        img.className = 'thumb';
+        img.src = item.convertedUrl || item.url;
+        img.alt = '';
+
+        const info = document.createElement('div');
+        info.className = 'file-info';
+
+        const name = document.createElement('div');
+        name.className = 'file-name';
+        name.textContent = item.file.name;
+
+        const meta = document.createElement('div');
+        meta.className = 'file-meta';
+        meta.textContent = `${formatBytes(item.file.size)} · ${item.file.type || 'Image file'}`;
+        info.append(name, meta);
+
+        if (item.convertedUrl) {
+          const status = document.createElement('div');
+          status.className = 'status';
+          status.textContent = `Ready: ${item.outputName} · ${formatBytes(item.outputSize)}`;
+          info.append(status);
+
+          const download = document.createElement('button');
+          download.className = 'download';
+          download.textContent = 'Save';
+          download.addEventListener('click', () => saveFile(item));
+          row.append(img, info, download);
+
+          if (navigator.share && typeof File !== 'undefined') {
+            const share = document.createElement('button');
+            share.className = 'share';
+            share.textContent = 'Share';
+            share.addEventListener('click', () => shareFile(item));
+            row.append(share);
+          }
+        } else {
+          row.append(img, info);
+        }
+
+        const remove = document.createElement('button');
+        remove.className = 'remove';
+        remove.textContent = 'Remove';
+        remove.type = 'button';
+        remove.addEventListener('click', () => {
+          URL.revokeObjectURL(item.url);
+          if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
+          files.splice(index, 1);
+          renderFiles();
+        });
+        row.append(remove);
+        fileList.append(row);
+      });
+      convertAllBtn.disabled = files.length === 0;
+    }
+
+    async function convertAll() {
+      if (!files.length) return;
+      convertAllBtn.disabled = true;
+      convertAllBtn.textContent = 'Converting...';
+      message.textContent = '';
+      let failures = 0;
+
+      for (const item of files) {
+        try {
+          await convertOne(item);
+        } catch (error) {
+          failures++;
+          console.error(error);
+        }
+      }
+
+      renderFiles();
+      convertAllBtn.textContent = 'Convert all images';
+      convertAllBtn.disabled = files.length === 0;
+      if (failures) {
+        message.textContent = `${failures} image(s) could not be converted to the selected format. Try JPG, PNG or WEBP.`;
+      }
+    }
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => resolve({ image, url });
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('This image format cannot be opened by this browser.'));
+        };
+        image.src = url;
+      });
+    }
+
+    function canvasToBlob(canvas, type, quality) {
+      return new Promise(resolve => canvas.toBlob(resolve, type, quality));
+    }
+
+    async function convertOne(item) {
+      const { image, url } = await loadImage(item.file);
+      try {
+        const canvas = document.createElement('canvas');
+        const resizeMode = resizeSelect.value;
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas is unavailable.');
+
+        const targetType = formatSelect.value;
+        if (targetType === 'image/jpeg') {
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+        const selectedQuality = Number(qualityInput.value);
+        const targetBytes = ['100', '200', '300'].includes(resizeMode)
+          ? Number(resizeMode) * 1024
+          : null;
+        let blob = await canvasToBlob(canvas, targetType, selectedQuality);
+
+        // Try to reach the selected target size. First adjust quality for lossy
+        // formats, then reduce dimensions if needed. Exact sizes are not guaranteed.
+        if (targetBytes && blob) {
+          let quality = selectedQuality;
+          let width = canvas.width;
+          let height = canvas.height;
+
+          for (let attempt = 0; attempt < 12 && blob.size > targetBytes; attempt++) {
+            if (targetType !== 'image/png' && quality > 0.1) {
+              quality = Math.max(0.1, quality - 0.08);
+            } else {
+              width = Math.max(1, Math.round(width * 0.88));
+              height = Math.max(1, Math.round(height * 0.88));
+            }
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            const tempContext = tempCanvas.getContext('2d');
+            if (!tempContext) break;
+            if (targetType === 'image/jpeg') {
+              tempContext.fillStyle = '#ffffff';
+              tempContext.fillRect(0, 0, width, height);
+            }
+            tempContext.drawImage(image, 0, 0, width, height);
+            const nextBlob = await canvasToBlob(tempCanvas, targetType, quality);
+            if (!nextBlob) break;
+            blob = nextBlob;
+          }
+        }
+        if (!blob) throw new Error('Conversion failed.');
+        if (blob.type !== targetType) {
+          throw new Error('Selected output format is not supported by this browser.');
+        }
+
+        if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
+        item.convertedUrl = URL.createObjectURL(blob);
+        item.outputSize = blob.size;
+        const extension = targetType === 'image/jpeg' ? 'jpg' : targetType.split('/')[1];
+        item.outputName = item.file.name.replace(/\.[^.]+$/, '') + '.' + extension;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function saveFile(item) {
+      if (!item.convertedUrl) return;
+      const link = document.createElement('a');
+      link.href = item.convertedUrl;
+      link.download = item.outputName;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      message.textContent = 'If your phone opens a preview instead of saving, use the browser Share menu and choose Save to Files or Save Image.';
+    }
+
+    async function shareFile(item) {
+      try {
+        const response = await fetch(item.convertedUrl);
+        const blob = await response.blob();
+        const outputFile = new File([blob], item.outputName, { type: blob.type });
+        if (navigator.canShare && !navigator.canShare({ files: [outputFile] })) {
+          saveFile(item);
+          return;
+        }
+        await navigator.share({ files: [outputFile], title: item.outputName });
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          message.textContent = 'Sharing is unavailable here. Use Save instead.';
+        }
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    window.addEventListener('beforeunload', () => {
+      files.forEach(item => {
+        URL.revokeObjectURL(item.url);
+        if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
+      });
+    });
+  </script>
+</body>
+</html>
